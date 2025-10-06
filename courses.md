@@ -1,213 +1,275 @@
 
 ---
 
-## 🎓 COURSES.md
+## 🕍 **COURSES.md**
 
-### ✡️ Building Interactive Jewish Courses from Your Text Database
-
----
-
-### 🧭 Overview
-
-This guide explains how to **craft structured lessons, quizzes, and course outlines** using the texts stored in your `teachings.db` (fed by Sefaria and your local texts).
-
-You’ll learn how to:
-
-* Query themes (like *charity*, *angels*, or *repentance*)
-* Export them as lesson source files
-* Feed them into AI-powered tools (NotebookLM, Saturni, or your own RAG model)
-* Build consistent course frameworks (modules → lessons → quizzes)
+### *Automated Course Creation from Jewish Text Database*
 
 ---
 
-### 🗂️ Step 1: Craft Topic Exports
+### 📖 Overview
 
-Use the built-in `/search/:term` API or direct `sqlite3` queries to generate **lesson corpora** by keyword.
+This system transforms your `teachings.db` (a SQLite database of Sefaria texts and other sources) into **organized study courses** by topic.
+Each course is saved as a `.txt` file under the `courses/` directory and can later be imported into:
 
-#### Example Bash Script (`craft_outline.sh`)
+* 🧠 **NotebookLM** for summaries and Q&A
+* 🤖 **Saturni RAG** for AI-assisted study
+* 🎧 **Voice pipeline** for TTS readings
+* 🌐 **Jewish Text API (`jew.go`)** for API access
+
+---
+
+## ⚙️ **Main Components**
+
+| File                | Purpose                                             |
+| ------------------- | --------------------------------------------------- |
+| `teachings.db`      | SQLite database containing imported texts           |
+| `fts_rebuild.sh`    | Builds/refreshes the full-text search (FTS5) index  |
+| `craft_outline.sh`  | Extracts verses and teachings by topic              |
+| `insert_sayings.sh` | Inserts JSON-based texts into the database          |
+| `update_texts.sh`   | Fetches Sefaria texts (English) and inserts them    |
+| `jew.go`            | Go API exposing search endpoints                    |
+| `courses/`          | Output folder for all generated course `.txt` files |
+
+---
+
+## 🧱 **Setup**
+
+### 1️⃣ Make scripts executable
 
 ```bash
-#!/usr/bin/env bash
-# ✡️ craft_outline.sh — export themed lesson texts from teachings.db
-# Usage: ./craft_outline.sh "charity" "repentance" "creation"
+chmod +x fts_rebuild.sh craft_outline.sh insert_sayings.sh update_texts.sh
+```
 
-DB="teachings.db"
-OUTDIR="courses"
-mkdir -p "$OUTDIR"
+### 2️⃣ Rebuild FTS index (important before searching)
 
-for term in "$@"; do
-  file="${OUTDIR}/${term// /_}.txt"
-  echo "📖 Extracting $term..."
-  sqlite3 -noheader -separator "|" "$DB" \
-    "SELECT name || ' | ' || text FROM sqlite_master JOIN pragma_table_info(name)
-     WHERE type='table' AND name NOT LIKE 'sqlite_%';" >/dev/null 2>&1
+```bash
+./fts_rebuild.sh
+```
 
-  sqlite3 -noheader -separator "|" "$DB" \
-    "SELECT t.name, x.text
-     FROM sqlite_master t
-     JOIN pragma_table_info(t.name) p
-     JOIN (SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%') tables
-     JOIN (SELECT rowid, text FROM all_texts_fts WHERE text MATCH '$term') x;" \
-    2>/dev/null | tee "$file"
+Expected output:
 
-  echo "✅ Saved lesson source: $file"
+```
+⚙️  Rebuilding FTS5 index in teachings.db ...
+✅ Done! Indexed 105 total entries from 16 tables.
+```
+
+---
+
+## 🧭 **Using `craft_outline.sh`**
+
+This script extracts teachings by topic and builds `.txt` course files.
+
+### 🔹 Basic syntax
+
+```bash
+./craft_outline.sh [--topic <word>] [--dedupe] [--preview] [--all]
+```
+
+### 🔸 Flags
+
+| Flag             | Description                                              |
+| ---------------- | -------------------------------------------------------- |
+| `--topic <word>` | Search for a single keyword/topic                        |
+| `--dedupe`       | Removes duplicate lines automatically                    |
+| `--preview`      | Displays the first few results instead of writing a file |
+| `--all`          | Runs against a built-in list of 100+ common topics       |
+| `--db <path>`    | Specify a custom database (default: `teachings.db`)      |
+
+---
+
+## 🧩 **Examples**
+
+### 🕯️ 1️⃣ Search for one topic
+
+```bash
+./craft_outline.sh --topic wicked --dedupe --preview
+```
+
+➡️ Searches FTS index for “wicked”, shows the first few matches, and removes duplicates.
+
+---
+
+### 📘 2️⃣ Generate a course file
+
+```bash
+./craft_outline.sh --topic marriage --dedupe
+```
+
+Output:
+
+```
+📖 Searching for: marriage
+✅ Saved to courses/marriage.txt
+🪶 Deduplicated: 482 unique lines
+```
+
+---
+
+### 🧾 3️⃣ Generate all default course topics
+
+```bash
+./craft_outline.sh --all --dedupe
+```
+
+This will run ~100 built-in topics and create `courses/*.txt` for each:
+
+```
+courses/
+├── angels.txt
+├── charity.txt
+├── marriage.txt
+├── creation.txt
+├── wisdom.txt
+├── repentance.txt
+├── sabbath.txt
+└── prophecy.txt
+```
+
+---
+
+### 🔍 4️⃣ Preview results without writing a file
+
+```bash
+./craft_outline.sh --topic angels --preview
+```
+
+Output:
+
+```
+📖 Searching for: angels
+📜 Top 10 matches:
+1. The angel of the Lord appeared unto him...
+2. When Jacob saw them, he said: This is God’s camp...
+```
+
+---
+
+## 🧹 **Cleaning & Deduplication**
+
+If duplicates remain inside a text file:
+
+```bash
+awk -F'|' '{gsub(/\r/,""); gsub(/^[ \t]+|[ \t]+$/,"",$2); if (!seen[$2]++) print $2}' courses/marriage.txt > tmp && mv tmp courses/marriage.txt
+```
+
+Or to clean every `.txt` file:
+
+```bash
+for f in courses/*.txt; do
+  awk -F'|' '{gsub(/\r/,""); gsub(/^[ \t]+|[ \t]+$/,"",$2); if (!seen[$2]++) print $2}' "$f" > tmp && mv tmp "$f"
 done
 ```
 
-Then run:
+---
+
+## 🗂️ **Database Management**
+
+### 🔹 View all tables
 
 ```bash
-./craft_outline.sh "charity" "angels" "creation" "repentance"
+sqlite3 teachings.db ".tables"
 ```
 
-Output examples:
-
-```
-courses/charity.txt
-courses/angels.txt
-courses/creation.txt
-courses/repentance.txt
-```
-
-Each file contains lines like:
-
-```
-[berakhot_6b] Mar Zutra said: The primary reward for fasting is for the charity given to the poor.
-[sayings] There are four types of charity givers...
-```
-
----
-
-### 🧠 Step 2: Generate Lesson Outlines
-
-Now, transform each `.txt` file into a **structured lesson plan** using your AI tools.
-
-#### Option A — NotebookLM
-
-Upload the `courses/*.txt` files and prompt:
-
-> “Summarize this collection into a 3-part course:
->
-> 1. Overview of key concepts
-> 2. Practical discussion questions
-> 3. Short quiz (3 multiple choice + 2 open-ended)
->    Use simple English and cite sources by their brackets (e.g., [berakhot_6b]).”
-
-NotebookLM will then create self-contained outlines for each term.
-
-#### Option B — Saturni / Local AI Script
-
-If you use your **Saturni** or **Summar** CLI (local Ollama-based RAG), you can do:
+### 🔹 See which tables have data
 
 ```bash
-./saturni.py --index teachings.db --query "Create a 5-point outline of the topic 'charity' using textual context."
+sqlite3 teachings.db "SELECT name, (SELECT COUNT(*) FROM main.[name]) FROM sqlite_master WHERE type='table';"
 ```
 
----
-
-### 🧩 Step 3: Structure the Courses
-
-Here’s a reusable framework you can follow to organize your generated content.
-
-| Level         | Component                                                 | Description                                                              |
-| ------------- | --------------------------------------------------------- | ------------------------------------------------------------------------ |
-| 🕎 Module     | Theme or Virtue (e.g., *Charity*, *Wisdom*, *Repentance*) | Each sourced from keyword exports.                                       |
-| 📜 Lesson     | Text + Commentary                                         | Use your course exports to form lesson summaries and guided discussions. |
-| ❓ Quiz        | 3–5 comprehension questions                               | Can be generated automatically using AI or pre-written.                  |
-| ✍️ Reflection | Short-answer or journaling prompts                        | “How can I apply this principle today?”                                  |
-
----
-
-### 🧰 Step 4: Automation Example
-
-Here’s a one-line command that can **generate and format all course exports automatically**:
+### 🔹 Check a specific table
 
 ```bash
-xargs -I {} -P4 ./craft_outline.sh "{}" <<EOF
-charity
-repentance
-creation
-angels
-marriage
-sabbath
-faith
-study
-forgiveness
-EOF
+sqlite3 teachings.db "SELECT COUNT(*) FROM berakhot_6b;"
 ```
 
-This runs 4 parallel exports, generating `courses/*.txt` files for each subject.
+### 🔹 Drop empty tables (optional)
 
----
-
-### 📘 Step 5: Example Course Snippet
-
-**File:** `courses/charity.txt`
-
-```
-[berakhot_6b] Mar Zutra said: The primary reward for fasting is for the charity given to the poor on the fast day.
-[sayings] There are four types of charity givers: ...
-[zohar_85b] He who gives in secret, his light shines above all...
+```bash
+for t in $(sqlite3 teachings.db ".tables"); do
+  c=$(sqlite3 teachings.db "SELECT COUNT(*) FROM \"$t\";")
+  if [ "$c" -eq 0 ]; then
+    echo "Dropping empty table: $t"
+    sqlite3 teachings.db "DROP TABLE \"$t\";"
+  fi
+done
 ```
 
-**Lesson Outline (AI-generated):**
+---
 
-> **1. Introduction:**
-> Charity (Tzedakah) is seen as both justice and kindness. It sustains divine harmony and human dignity.
->
-> **2. Key Texts:**
->
-> * *Mar Zutra* — The act of giving transforms fasting into holiness.
-> * *Pirkei Avot* — Four attitudes toward giving reveal moral character.
->
-> **3. Reflection:**
-> How does the concept of hidden charity align with humility?
->
-> **4. Quiz:**
->
-> 1. Who said the reward for fasting is charity?
-> 2. What is the highest form of giving?
-> 3. What does “hidden light” symbolize?
+## 🔄 **Updating Texts**
+
+### 1️⃣ Pull new Sefaria texts
+
+```bash
+./update_texts.sh
+```
+
+### 2️⃣ Insert custom JSON texts
+
+```bash
+./insert_sayings.sh berakhot_6b.json
+```
+
+### 3️⃣ Rebuild FTS after updates
+
+```bash
+./fts_rebuild.sh
+```
+
+### 4️⃣ Recreate courses
+
+```bash
+./craft_outline.sh --all --dedupe
+```
 
 ---
 
-### 🕯️ Step 6: Use in Educational Platforms
+## 🌐 **Access via API**
 
-Once you have generated your `courses/*.txt` files, you can:
+If your Go API (`jew.go`) is running on port `8000`, you can search live:
 
-* Upload them to **NotebookLM**, **Obsidian**, or **Notion AI** for automated structuring.
-* Feed them into **LLM fine-tuning** or **RAG embeddings** for interactive Q&A systems.
-* Package them into a **Next.js or Flask frontend** with filters for subject, source, and difficulty.
+```bash
+curl "http://localhost:8000/search/angel"
+curl "http://localhost:8000/search/repentance"
+```
 
----
+Or for multiword queries:
 
-### 🔮 Next Steps
-
-✅ **Phase 1 (Complete):**
-
-* Working Go API with `/search` and `/reindex`.
-* Populated SQLite DB with Sefaria + local texts.
-* Full-text search across all teachings.
-
-🚧 **Phase 2 (Now):**
-
-* Automated `craft_outline.sh` exports by topic.
-* Course & quiz generation pipeline.
-
-💡 **Phase 3 (Future):**
-
-* Web dashboard for managing course subjects.
-* Integration with Ollama / NotebookLM for instant outline generation.
-* JSON API for “/courses/:topic”.
+```bash
+curl "http://localhost:8000/search/righteous%20man"
+```
 
 ---
 
-### ✍️ Author
+## 🧠 **Integrations**
 
-**Jeremy Franklin**
-GitHub: [@iamrichmack111](https://github.com/iamrichmack111)
-Project: **Jewish Text API – Course Builder**
-Created: *October 2025*
+| Tool               | Command                                                     | Purpose                     |
+| ------------------ | ----------------------------------------------------------- | --------------------------- |
+| **NotebookLM**     | Upload `courses/*.txt`                                      | Generate Q&A flashcards     |
+| **Saturni**        | `python3 saturni.py --index courses/wisdom.txt`             | Local embedding + retrieval |
+| **Voice pipeline** | `python3 voice.py --input courses/angels.txt --voice piper` | TTS lessons                 |
+| **GitHub Repo**    | `git push origin master`                                    | Store code and scripts      |
+| **Go API**         | `go run jew.go`                                             | Local JSON/REST access      |
+
+---
+
+## 🧰 **Troubleshooting**
+
+| Issue                              | Fix                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------ |
+| `no such module: fts5`             | Install SQLite with FTS5: `sudo apt install sqlite3 libsqlite3-mod-fts5` |
+| Duplicates in text files           | Use `--dedupe` or `awk` cleanup command                                  |
+| Large `.txt` not pushing to GitHub | Split or use [Git LFS](https://git-lfs.github.com)                       |
+| JSON errors during import          | Run `jq .text` manually to validate structure                            |
+
+---
+
+## 🧑‍💻 **Author**
+
+**Jeremy Franklin (Richmack / @iamrichmack111)**
+🌐 *Richmack Jewish Text API*
+📚 **Teachings Database → Course Creator → Study Assistant**
 
 ---
 
