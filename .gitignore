@@ -2,3 +2,6 @@ courses/*.txt
 courses/*.txt
 logs/
 *.json
+courses/*.txt
+logs/
+*.json
