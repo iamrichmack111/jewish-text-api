@@ -1,0 +1,96 @@
+🕍 Starting Sefaria import at 2025-10-06 13:44:03
+⚠️  Table 'sefaria_mesillat_yesharim_1' already exists — skipping.
+⚠️  Table 'sefaria_yevamot_62b' already exists — skipping.
+⚠️  Table 'sefaria_sotah_17a' already exists — skipping.
+📖 Fetching Shaarei_Orah.1 ...
+⚠️  No English/Hebrew text found for Shaarei_Orah.1, skipping.
+📖 Fetching Shulchan_Arukh.Orach_Chaim.1 ...
+⚠️  No English/Hebrew text found for Shulchan_Arukh.Orach_Chaim.1, skipping.
+⚠️  Table 'sefaria_sefer_yetzirah_1' already exists — skipping.
+⚠️  Table 'sefaria_bahir_1' already exists — skipping.
+📖 Fetching Zohar.49b ...
+⚠️  No English/Hebrew text found for Zohar.49b, skipping.
+⚠️  Table 'sefaria_numbers_6' already exists — skipping.
+⚠️  Table 'sefaria_eruvin_45a' already exists — skipping.
+⚠️  Table 'sefaria_ben_sira_1' already exists — skipping.
+⚠️  Table 'sefaria_pesachim_2a' already exists — skipping.
+⚠️  Table 'sefaria_leviticus_19' already exists — skipping.
+⚠️  Table 'sefaria_deuteronomy_6' already exists — skipping.
+⚠️  Table 'sefaria_pirkei_derabbi_eliezer_1' already exists — skipping.
+⚠️  Table 'sefaria_sefer_hachinukh_1' already exists — skipping.
+📖 Fetching Tikkunei_Zohar.1 ...
+⚠️  No English/Hebrew text found for Tikkunei_Zohar.1, skipping.
+⚠️  Table 'sefaria_sanhedrin_21a' already exists — skipping.
+⚠️  Table 'sefaria_legends_of_the_jews_1' already exists — skipping.
+📖 Fetching Tur.Orach_Chaim.1 ...
+⚠️  No English/Hebrew text found for Tur.Orach_Chaim.1, skipping.
+📖 Fetching Tanna_Dvei_Eliyahu.1 ...
+⚠️  No English/Hebrew text found for Tanna_Dvei_Eliyahu.1, skipping.
+⚠️  Table 'sefaria_exodus_20' already exists — skipping.
+⚠️  Table 'sefaria_bava_metzia_59a' already exists — skipping.
+⚠️  Table 'sefaria_shabbat_21b' already exists — skipping.
+📖 Fetching Mishneh_Torah.Sefer_Ahavah.1 ...
+⚠️  No English/Hebrew text found for Mishneh_Torah.Sefer_Ahavah.1, skipping.
+⚠️  Table 'sefaria_psalms_23' already exists — skipping.
+⚠️  Table 'sefaria_megillah_3a' already exists — skipping.
+⚠️  Table 'sefaria_avot_d_rabbi_natan_1' already exists — skipping.
+📖 Fetching Chovot_HaLevavot.1 ...
+⚠️  No English/Hebrew text found for Chovot_HaLevavot.1, skipping.
+📖 Fetching Arukh_HaShulchan.1 ...
+⚠️  No English/Hebrew text found for Arukh_HaShulchan.1, skipping.
+⚠️  Table 'sefaria_avot_1' already exists — skipping.
+⚠️  Table 'sefaria_berakhot_2a' already exists — skipping.
+⚠️  Table 'sefaria_ecclesiastes_3' already exists — skipping.
+⚠️  Table 'sefaria_orchot_tzadikim_1' already exists — skipping.
+⚠️  Table 'sefaria_bereshit_rabbah_1' already exists — skipping.
+⚠️  Table 'sefaria_job_1' already exists — skipping.
+📖 Fetching Midrash_Tanchuma.Bereshit.1 ...
+⚠️  No English/Hebrew text found for Midrash_Tanchuma.Bereshit.1, skipping.
+⚠️  Table 'sefaria_proverbs_3' already exists — skipping.
+⚠️  Table 'sefaria_kitzur_shulchan_arukh_1' already exists — skipping.
+⚠️  Table 'sefaria_genesis_1' already exists — skipping.
+🧹 Checking for empty tables...
+🗑️  Dropped empty table: elazar_ben_durdaya
+🗑️  Dropped empty table: hosea_1
+🗑️  Dropped empty table: rahab
+🗑️  Dropped empty table: avot_drabbi_natan
+🗑️  Dropped empty table: angels_zohar
+🗑️  Dropped empty table: bava_metzia_59a
+🗑️  Dropped empty table: zohar_85b
+🗑️  Dropped empty table: daf_yomi_eruvin_45a_47a
+🗑️  Dropped empty table: daf_yomi_pesachim_2a_5a
+🗑️  Dropped empty table: daf_yomi_shabbat_21b_23a
+🗑️  Dropped empty table: daf_yomi_megillah_3a_4a
+🗑️  Dropped empty table: daf_yomi_berakhot_2a_10a
+🗑️  Dropped empty table: sefaria_mesillat_yesharim_1
+🗑️  Dropped empty table: sefaria_yevamot_62b
+🗑️  Dropped empty table: sefaria_sotah_17a
+🗑️  Dropped empty table: sefaria_sefer_yetzirah_1
+🗑️  Dropped empty table: sefaria_numbers_6
+🗑️  Dropped empty table: sefaria_eruvin_45a
+🗑️  Dropped empty table: sefaria_ben_sira_1
+🗑️  Dropped empty table: sefaria_pesachim_2a
+🗑️  Dropped empty table: sefaria_leviticus_19
+🗑️  Dropped empty table: sefaria_deuteronomy_6
+🗑️  Dropped empty table: sefaria_pirkei_derabbi_eliezer_1
+🗑️  Dropped empty table: sefaria_sefer_hachinukh_1
+🗑️  Dropped empty table: sefaria_sanhedrin_21a
+🗑️  Dropped empty table: sefaria_legends_of_the_jews_1
+🗑️  Dropped empty table: sefaria_exodus_20
+🗑️  Dropped empty table: sefaria_bava_metzia_59a
+🗑️  Dropped empty table: sefaria_shabbat_21b
+🗑️  Dropped empty table: sefaria_psalms_23
+🗑️  Dropped empty table: sefaria_megillah_3a
+🗑️  Dropped empty table: sefaria_bahir_1
+🗑️  Dropped empty table: sefaria_avot_d_rabbi_natan_1
+🗑️  Dropped empty table: sefaria_avot_1
+🗑️  Dropped empty table: sefaria_berakhot_2a
+🗑️  Dropped empty table: sefaria_ecclesiastes_3
+🗑️  Dropped empty table: sefaria_orchot_tzadikim_1
+🗑️  Dropped empty table: sefaria_bereshit_rabbah_1
+🗑️  Dropped empty table: sefaria_job_1
+🗑️  Dropped empty table: sefaria_proverbs_3
+🗑️  Dropped empty table: sefaria_kitzur_shulchan_arukh_1
+🗑️  Dropped empty table: sefaria_genesis_1
+✅ FTS index rebuilt successfully.
+🎉 Import complete at 2025-10-06 13:44:06
