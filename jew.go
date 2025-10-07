@@ -8,9 +8,10 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite" // ✅ Embedded SQLite with FTS5 support
 )
 
 type SearchResult struct {
@@ -27,7 +28,7 @@ type SearchResponse struct {
 
 // ensureFTS checks that the full-text index exists and has rows; if not, rebuilds it.
 func ensureFTS(dbPath string) {
-	db, err := sql.Open("sqlite3", dbPath)
+	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
 		log.Fatalf("❌ Failed to open DB: %v", err)
 	}
@@ -45,7 +46,9 @@ func ensureFTS(dbPath string) {
 	} else {
 		err = db.QueryRow(`SELECT COUNT(*) FROM all_texts_fts;`).Scan(&count)
 		if err != nil {
-			log.Fatalf("❌ Failed to count FTS rows: %v", err)
+			log.Printf("⚠️ Failed to count FTS rows (likely missing module): %v", err)
+			runRebuildScript()
+			return
 		}
 		if count == 0 {
 			log.Println("🧱 FTS table exists but is empty — rebuilding ...")
@@ -62,10 +65,11 @@ func runRebuildScript() {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
-		log.Fatalf("❌ Failed to rebuild FTS index: %v", err)
+		log.Printf("❌ Failed to rebuild FTS index: %v", err)
 	}
 }
 
+// --- Handlers ---
 func handleSearch(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	term := strings.TrimPrefix(r.URL.Path, "/search/")
 	term = strings.TrimSpace(term)
@@ -107,24 +111,39 @@ func handleSearch(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	json.NewEncoder(w).Encode(resp)
 }
 
-// handleReindex triggers the FTS rebuild script live.
 func handleReindex(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	log.Println("🔁 Rebuilding FTS index via /reindex endpoint ...")
-
 	go runRebuildScript()
-
 	json.NewEncoder(w).Encode(map[string]string{
 		"status":  "reindex started",
-		"message": "The FTS index is being rebuilt in the background.",
+		"message": "FTS index rebuild is running in background.",
 	})
 }
 
+func handleHealth(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("OK"))
+}
+
 func main() {
-	dbPath := "teachings.db"
+	// --- Configurable via environment ---
+	dbPath := os.Getenv("JEW_DB")
+	if dbPath == "" {
+		dbPath = "teachings.db"
+	}
+	portStr := os.Getenv("JEW_PORT")
+	port := 8001
+	if portStr != "" {
+		if p, err := strconv.Atoi(portStr); err == nil {
+			port = p
+		}
+	}
+
+	// --- Initialize FTS ---
 	ensureFTS(dbPath)
 
-	db, err := sql.Open("sqlite3", dbPath)
+	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
 		log.Fatalf("❌ Failed to open DB: %v", err)
 	}
@@ -133,11 +152,10 @@ func main() {
 	http.HandleFunc("/search/", func(w http.ResponseWriter, r *http.Request) {
 		handleSearch(w, r, db)
 	})
-
 	http.HandleFunc("/reindex", handleReindex)
+	http.HandleFunc("/health", handleHealth)
 
-	port := 8000
-	fmt.Printf("🌐 Serving on http://localhost:%d ...\n", port)
-	log.Fatal(http.ListenAndServe(fmt.Sprintf(":%d", port), nil))
+	addr := fmt.Sprintf("0.0.0.0:%d", port)
+	log.Printf("🌐 Jewish Text API running on %s (DB: %s)\n", addr, dbPath)
+	log.Fatal(http.ListenAndServe(addr, nil))
 }
-
