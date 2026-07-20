@@ -5,6 +5,12 @@
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite)](https://www.sqlite.org/fts5.html)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker)](https://www.docker.com/)
 
+## Terminal demonstration
+
+![Jewish Text API terminal demonstration](docs/images/jewish-text-api-demo.png)
+
+*Health check, full-text search results, and Docker health status on Ubuntu.*
+
 A self-hosted Go API for searching and studying Jewish texts with SQLite FTS5. The project includes a Sefaria importer, automatic FTS recovery, authenticated live reindexing, Docker support, and an Ubuntu installer.
 
 **Author:** Jeremy Franklin ([@iamrichmack111](https://github.com/iamrichmack111))
