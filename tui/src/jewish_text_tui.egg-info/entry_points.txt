@@ -1,0 +1,2 @@
+[console_scripts]
+jewapi-tui = jewish_text_tui.app:main

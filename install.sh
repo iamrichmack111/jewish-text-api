@@ -39,6 +39,9 @@ CONFIG_DIR="$HOME/.config/$APP_NAME"
 SERVICE_DIR="$HOME/.config/systemd/user"
 ENV_FILE="$CONFIG_DIR/env"
 SERVICE_FILE="$SERVICE_DIR/$APP_NAME.service"
+TUI_VENV="$APP_DIR/tui-venv"
+TUI_BIN="$TUI_VENV/bin/jewapi-tui"
+TUI_LAUNCHER="$BIN_DIR/jewapi-tui"
 PORT="${JEW_PORT:-8001}"
 BUILD_DIR="$(mktemp -d)"
 CONTAINER_ID=""
@@ -60,13 +63,18 @@ for required in go.mod jew.go teachings.db fts_rebuild.sh update_texts.sh; do
   fi
 done
 
+if [[ ! -f "$SOURCE_DIR/tui/pyproject.toml" ]]; then
+  echo "Missing TUI package: tui/pyproject.toml" >&2
+  exit 1
+fi
+
 if ! command -v apt-get >/dev/null 2>&1; then
   echo "This installer currently supports Ubuntu and Debian systems." >&2
   exit 1
 fi
 
 echo "==> Checking Ubuntu dependencies"
-packages=(build-essential ca-certificates curl jq openssl sqlite3)
+packages=(build-essential ca-certificates curl jq openssl sqlite3 python3 python3-venv)
 missing_packages=()
 for package in "${packages[@]}"; do
   dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q 'install ok installed' || \
@@ -116,6 +124,10 @@ fi
 
 mkdir -p "$APP_DIR" "$BIN_DIR" "$CONFIG_DIR" "$SERVICE_DIR"
 
+echo "==> Installing Textual TUI"
+python3 -m venv "$TUI_VENV"
+"$TUI_VENV/bin/python" -m pip install --disable-pip-version-check --upgrade "$SOURCE_DIR/tui"
+
 if [[ -f "$APP_DIR/teachings.db" ]]; then
   echo "==> Preserving existing database: $APP_DIR/teachings.db"
 else
@@ -150,9 +162,27 @@ chmod 600 "$ENV_FILE"
 {
   echo '#!/usr/bin/env bash'
   echo 'set -Eeuo pipefail'
+  printf 'ENV_FILE=%q\n' "$ENV_FILE"
+  printf 'TUI_BIN=%q\n' "$TUI_BIN"
+  cat <<'TUI_WRAPPER'
+
+set -a
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+set +a
+export JEW_API_URL="${JEW_API_URL:-http://127.0.0.1:${JEW_PORT}}"
+exec "$TUI_BIN" "$@"
+TUI_WRAPPER
+} > "$TUI_LAUNCHER"
+chmod 0755 "$TUI_LAUNCHER"
+
+{
+  echo '#!/usr/bin/env bash'
+  echo 'set -Eeuo pipefail'
   printf 'APP_DIR=%q\n' "$APP_DIR"
   printf 'ENV_FILE=%q\n' "$ENV_FILE"
   printf 'SERVICE=%q\n' "$APP_NAME.service"
+  printf 'TUI_LAUNCHER=%q\n' "$TUI_LAUNCHER"
   cat <<'WRAPPER'
 
 load_env() {
@@ -172,6 +202,7 @@ Commands:
   restart             Restart the API service
   logs                Follow service logs
   health              Check the health endpoint
+  tui                 Open the Textual interface
   search <words...>   Search the installed database
   reindex             Start an authenticated FTS rebuild
   update-texts        Import configured texts and rebuild FTS
@@ -205,6 +236,9 @@ case "$command" in
     term="$*"
     encoded="$(printf '%s' "$term" | jq -sRr @uri)"
     curl -fsS "http://127.0.0.1:${JEW_PORT}/search/${encoded}" | jq .
+    ;;
+  tui)
+    exec "$TUI_LAUNCHER" "$@"
     ;;
   reindex)
     load_env
@@ -318,5 +352,6 @@ Useful commands:
   jewapi status
   jewapi health
   jewapi search charity
+  jewapi tui
   jewapi logs
 DONE

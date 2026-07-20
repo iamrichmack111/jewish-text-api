@@ -33,5 +33,17 @@ jobs:
       - name: Build binary
         run: go build -o jew .
 
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Test Textual TUI
+        run: |
+          python -m pip install ./tui
+          python -m unittest discover -s tui/tests -v
+          python -m compileall -q tui/src
+          python -c "from jewish_text_tui.app import JewishTextTUI; print(JewishTextTUI.TITLE)"
+
       - name: Build container
         run: docker build -t jewish-text-api:ci .

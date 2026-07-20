@@ -1,0 +1,14 @@
+README.md
+pyproject.toml
+src/jewish_text_tui/__init__.py
+src/jewish_text_tui/__main__.py
+src/jewish_text_tui/api.py
+src/jewish_text_tui/app.py
+src/jewish_text_tui/models.py
+src/jewish_text_tui.egg-info/PKG-INFO
+src/jewish_text_tui.egg-info/SOURCES.txt
+src/jewish_text_tui.egg-info/dependency_links.txt
+src/jewish_text_tui.egg-info/entry_points.txt
+src/jewish_text_tui.egg-info/requires.txt
+src/jewish_text_tui.egg-info/top_level.txt
+tests/test_api.py

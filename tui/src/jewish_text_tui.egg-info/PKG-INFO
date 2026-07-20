@@ -1,0 +1,17 @@
+Metadata-Version: 2.4
+Name: jewish-text-tui
+Version: 0.1.0
+Summary: Keyboard-first Textual client for Jewish Text API
+Author: Jeremy Franklin
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: textual<8,>=0.89
+
+# Jewish Text TUI
+
+A keyboard-first Textual client for Jewish Text API.
+
+```bash
+python -m pip install .
+JEW_API_URL=http://127.0.0.1:8001 jewapi-tui
+```

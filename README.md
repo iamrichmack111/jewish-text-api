@@ -11,7 +11,7 @@
 
 *Health check, full-text search results, and Docker health status on Ubuntu.*
 
-A self-hosted Go API for searching and studying Jewish texts with SQLite FTS5. The project includes a Sefaria importer, automatic FTS recovery, authenticated live reindexing, Docker support, and an Ubuntu installer.
+A self-hosted Go API for searching and studying Jewish texts with SQLite FTS5. The project includes a keyboard-first Textual interface, a Sefaria importer, automatic FTS recovery, authenticated live reindexing, Docker support, and an Ubuntu installer.
 
 **Author:** Jeremy Franklin ([@iamrichmack111](https://github.com/iamrichmack111))
 **Default database:** `teachings.db`
@@ -27,6 +27,7 @@ A self-hosted Go API for searching and studying Jewish texts with SQLite FTS5. T
 - Sefaria text importer with English-first and Hebrew fallback handling.
 - Docker, Docker Compose, health checks, and GitHub Actions CI.
 - User-level Ubuntu/Debian installer with a `jewapi` management command.
+- Optional keyboard-first Textual TUI that uses the HTTP API rather than opening SQLite directly.
 
 ## Quick install on Ubuntu
 
@@ -49,6 +50,7 @@ Test the installation:
 ```bash
 jewapi health
 jewapi search charity
+jewapi tui
 jewapi status
 ```
 
@@ -61,6 +63,8 @@ jewapi status
 | Configuration | `~/.config/jewish-text-api/env` |
 | User service | `~/.config/systemd/user/jewish-text-api.service` |
 | Command | `~/.local/bin/jewapi` |
+| TUI command | `~/.local/bin/jewapi-tui` |
+| TUI environment | `~/.local/share/jewish-text-api/tui-venv/` |
 
 ## `jewapi` commands
 
@@ -71,6 +75,7 @@ jewapi stop
 jewapi restart
 jewapi logs
 jewapi health
+jewapi tui
 jewapi search <words...>
 jewapi reindex
 jewapi update-texts
@@ -78,6 +83,61 @@ jewapi serve
 ```
 
 `jewapi serve` runs the server in the foreground. Stop the user service first if it is already using port `8001`.
+
+## Terminal user interface
+
+The optional TUI is an API client, not a second database application. Searches, health checks, and reindex requests go through the Go service at `http://127.0.0.1:8001` by default.
+
+Launch it after installation:
+
+```bash
+jewapi tui
+```
+
+The direct command is also installed:
+
+```bash
+jewapi-tui
+```
+
+Main views:
+
+- **Search:** query input, result table, previews, and session history.
+- **Reader:** full passage view with clipboard copy and Markdown export.
+- **Admin:** API health checks, authenticated FTS reindexing, and activity logs.
+- **About:** keyboard shortcuts and connection details.
+
+Keyboard shortcuts:
+
+| Key | Action |
+|---|---|
+| `/` | Focus the search input |
+| `Enter` | Open the highlighted passage |
+| `Esc` | Return to search results |
+| `c` | Copy the selected passage |
+| `e` | Export the selected passage as Markdown |
+| `h` | Run an API health check |
+| `Ctrl+R` | Request an authenticated FTS rebuild |
+| `1`–`4` | Switch tabs |
+| `q` | Quit |
+
+Exports are saved under:
+
+```text
+~/.local/share/jewish-text-api/exports/
+```
+
+For development without running the full installer:
+
+```bash
+python3 -m venv .venv-tui
+.venv-tui/bin/python -m pip install -e ./tui
+
+export JEW_API_URL=http://127.0.0.1:8001
+export JEW_REINDEX_KEY="your-local-key"
+
+.venv-tui/bin/jewapi-tui
+```
 
 ## Docker Compose
 
@@ -280,7 +340,8 @@ curl -s http://127.0.0.1:8001/search/charity | jq .
 | `craft_outline.sh` | Course/outline utility |
 | `Dockerfile` | Multi-stage production image |
 | `docker-compose.yml` | Local container deployment |
-| `install.sh` | Ubuntu/Debian user installer |
+| `tui/` | Textual API client package and tests |
+| `install.sh` | Ubuntu/Debian user installer with TUI setup |
 | `.github/workflows/ci.yml` | Formatting, vet, test, build, and image checks |
 
 ## CI checks
