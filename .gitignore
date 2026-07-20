@@ -7,3 +7,9 @@ logs/
 *.json
 courses/*.txt
 .env
+__pycache__/
+*.py[cod]
+.venv*/
+dist/
+build/
+*.egg-info/

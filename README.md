@@ -1,6 +1,7 @@
 # Jewish Text API
 
 [![CI](https://github.com/iamrichmack111/jewish-text-api/actions/workflows/ci.yml/badge.svg)](https://github.com/iamrichmack111/jewish-text-api/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/iamrichmack111/jewish-text-api)](https://github.com/iamrichmack111/jewish-text-api/releases)
 [![Go](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go)](https://go.dev/)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite)](https://www.sqlite.org/fts5.html)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker)](https://www.docker.com/)
@@ -87,6 +88,25 @@ jewapi serve
 ## Terminal user interface
 
 The optional TUI is an API client, not a second database application. Searches, health checks, and reindex requests go through the Go service at `http://127.0.0.1:8001` by default.
+
+<!-- tui-screenshots:start -->
+### Screenshots
+
+#### Search and study
+
+![Jewish Text API TUI search results with source references and search history](docs/images/jewish-text-api-tui-search.png)
+
+<table>
+  <tr>
+    <td width="50%" align="center"><strong>Passage reader</strong></td>
+    <td width="50%" align="center"><strong>Administration</strong></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/jewish-text-api-tui-reader.png" alt="Jewish Text API TUI passage reader"></td>
+    <td width="50%"><img src="docs/images/jewish-text-api-tui-admin.png" alt="Jewish Text API TUI health check and reindex administration"></td>
+  </tr>
+</table>
+<!-- tui-screenshots:end -->
 
 Launch it after installation:
 
@@ -341,8 +361,22 @@ curl -s http://127.0.0.1:8001/search/charity | jq .
 | `Dockerfile` | Multi-stage production image |
 | `docker-compose.yml` | Local container deployment |
 | `tui/` | Textual API client package and tests |
+| `docs/images/` | README screenshots |
+| `CHANGELOG.md` | Version history and release notes |
+| `VERSION` | Release version source of truth |
 | `install.sh` | Ubuntu/Debian user installer with TUI setup |
 | `.github/workflows/ci.yml` | Formatting, vet, test, build, and image checks |
+
+## Releases
+
+Version tags matching `v*.*.*` trigger the release workflow. The workflow verifies the Go API and Textual client, builds the Linux AMD64 API binary and Python TUI packages, generates SHA-256 checksums, and publishes the assets to GitHub Releases.
+
+The project version is stored in `VERSION`. The release tag must match it exactly, including the leading `v` on the tag.
+
+```bash
+git tag -a v1.1.0 -m "Jewish Text API v1.1.0"
+git push origin v1.1.0
+```
 
 ## CI checks
 

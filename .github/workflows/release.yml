@@ -1,0 +1,109 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tui/pyproject.toml
+
+      - name: Verify version tag
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          expected="v$(tr -d '[:space:]' < VERSION)"
+          if [[ "$GITHUB_REF_NAME" != "$expected" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match VERSION ($expected)." >&2
+            exit 1
+          fi
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Tag must use semantic versioning, such as v1.1.0." >&2
+            exit 1
+          fi
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential libsqlite3-dev
+          python -m pip install --upgrade pip build
+          python -m pip install ./tui
+
+      - name: Verify API and TUI
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -race ./...
+          bash -n install.sh
+          python -m unittest discover -s tui/tests -v
+          python -m compileall -q tui/src
+
+      - name: Build release assets
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          root="$PWD"
+          package_name="jewish-text-api-${GITHUB_REF_NAME}-linux-amd64"
+          package_dir="$root/dist/package/$package_name"
+          asset_dir="$root/dist/assets"
+
+          mkdir -p "$package_dir/docs/images" "$asset_dir"
+
+          CGO_ENABLED=1 GOOS=linux GOARCH=amd64 \
+            go build -tags fts5 -trimpath -ldflags='-s -w' \
+            -o "$package_dir/jew" .
+
+          for file in README.md CHANGELOG.md VERSION teachings.db fts_rebuild.sh update_texts.sh docker-compose.yml; do
+            [[ -f "$file" ]] && cp "$file" "$package_dir/"
+          done
+
+          cp docs/images/jewish-text-api-tui-*.png "$package_dir/docs/images/"
+          chmod 0755 "$package_dir/jew" "$package_dir"/*.sh 2>/dev/null || true
+
+          tar -C "$root/dist/package" -czf \
+            "$asset_dir/${package_name}.tar.gz" "$package_name"
+
+          python -m build ./tui --outdir "$asset_dir"
+
+          cd "$asset_dir"
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' \
+            | sort \
+            | xargs -r sha256sum > SHA256SUMS
+
+          echo "Built release $version"
+          cat SHA256SUMS
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          gh release create "$GITHUB_REF_NAME" dist/assets/* \
+            --verify-tag \
+            --title "Jewish Text API $GITHUB_REF_NAME" \
+            --generate-notes
