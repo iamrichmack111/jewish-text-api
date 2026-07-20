@@ -3,6 +3,8 @@
 
 ## 🕍 Jewish Text API
 
+[![CI](https://github.com/iamrichmack111/jewish-text-api/actions/workflows/ci.yml/badge.svg)](https://github.com/iamrichmack111/jewish-text-api/actions/workflows/ci.yml)
+
 **Author:** Jeremy Franklin ([@iamrichmack111](https://github.com/iamrichmack111))
 **Database:** `teachings.db`
 **Language:** Go + Bash + SQLite + jq
@@ -50,7 +52,7 @@ go build -tags "fts5" -o jew jew.go
 By default, the API listens on:
 
 ```
-http://localhost:8000
+http://localhost:8001
 ```
 
 ---
@@ -61,9 +63,9 @@ Use `curl` or your browser:
 
 ```bash
 # Search for any keyword or phrase (partial matches allowed)
-curl "http://localhost:8000/search/charity"
-curl "http://localhost:8000/search/righteous%20man"
-curl "http://localhost:8000/search/light%20darkness"
+curl "http://localhost:8001/search/charity"
+curl "http://localhost:8001/search/righteous%20man"
+curl "http://localhost:8001/search/light%20darkness"
 ```
 
 Example output:
@@ -159,8 +161,8 @@ done
 ./jew
 
 # 3. Search the database
-curl "http://localhost:8000/search/repentance"
-curl "http://localhost:8000/search/creation"
+curl "http://localhost:8001/search/repentance"
+curl "http://localhost:8001/search/creation"
 
 # 4. Use results in NotebookLM or lesson generation
 sqlite3 teachings.db "SELECT text FROM all_texts_fts WHERE text MATCH 'repentance';"

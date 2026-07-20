@@ -8,6 +8,7 @@ services:
       - TZ=America/New_York
       - JEW_DB=/app/teachings.db
       - JEW_PORT=8001
+      - JEW_REINDEX_KEY=${JEW_REINDEX_KEY:-}
     volumes:
       - ./teachings.db:/app/teachings.db
       - ./courses:/app/courses

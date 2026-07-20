@@ -1,39 +1,52 @@
 #!/usr/bin/env bash
-# 🔍 Rebuilds FTS5 search index for all non-empty, user-created tables
+set -euo pipefail
 
-DB="teachings.db"
+DB="${JEW_DB:-teachings.db}"
 FTS_TABLE="all_texts_fts"
 
-echo "⚙️  Rebuilding FTS5 index in $DB ..."
+command -v sqlite3 >/dev/null 2>&1 || {
+  echo "sqlite3 is required" >&2
+  exit 1
+}
 
-# 1️⃣ Collect non-empty, valid tables only
+if [[ ! -f "$DB" ]]; then
+  echo "Database not found: $DB" >&2
+  exit 1
+fi
+
+echo "Rebuilding FTS5 index in $DB ..."
+
 tables=$(sqlite3 "$DB" "
 SELECT name FROM sqlite_master
 WHERE type='table'
   AND name NOT LIKE 'sqlite_%'
   AND name NOT LIKE '${FTS_TABLE}%';
-" | while read -r t; do
-  c=$(sqlite3 "$DB" "SELECT COUNT(*) FROM \"$t\";" 2>/dev/null || echo 0)
-  if [ "$c" -gt 0 ]; then
-    echo "$t"
+" | while IFS= read -r table; do
+  count=$(sqlite3 "$DB" "SELECT COUNT(*) FROM \"$table\";" 2>/dev/null || echo 0)
+  if [[ "$count" -gt 0 ]]; then
+    printf '%s\n' "$table"
   fi
 done)
 
-# 2️⃣ Drop and recreate FTS table
 sqlite3 "$DB" <<SQL
 DROP TABLE IF EXISTS $FTS_TABLE;
 CREATE VIRTUAL TABLE $FTS_TABLE
 USING fts5(table_name, doc_id UNINDEXED, text, tokenize='porter');
 SQL
 
-# 3️⃣ Insert from valid tables
-for t in $tables; do
-  echo "📘 Adding table: $t"
-  sqlite3 "$DB" "INSERT INTO $FTS_TABLE (table_name, doc_id, text)
-                 SELECT '$t', id, text FROM '$t';" 2>/dev/null || echo "⚠️ Skipped $t (no id/text columns)"
-done
+indexed_tables=0
+while IFS= read -r table; do
+  [[ -z "$table" ]] && continue
+  echo "Adding table: $table"
+  if sqlite3 "$DB" "
+    INSERT INTO $FTS_TABLE (table_name, doc_id, text)
+    SELECT '$table', id, text FROM \"$table\";
+  " 2>/dev/null; then
+    indexed_tables=$((indexed_tables + 1))
+  else
+    echo "Skipped $table (missing id/text columns)"
+  fi
+done <<< "$tables"
 
-# 4️⃣ Verify
 count=$(sqlite3 "$DB" "SELECT COUNT(*) FROM $FTS_TABLE;")
-echo "✅ Done! Indexed $count total entries from $(echo "$tables" | wc -w) tables."
-
+echo "Done. Indexed $count entries from $indexed_tables tables."

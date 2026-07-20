@@ -4,8 +4,9 @@
 
 set -euo pipefail
 
-DB="teachings.db"
-REINDEX_URL="http://localhost:8000/reindex"
+DB="${JEW_DB:-teachings.db}"
+REINDEX_URL="${REINDEX_URL:-http://localhost:8001/reindex}"
+REINDEX_KEY="${JEW_REINDEX_KEY:-}"
 API_BASE="https://www.sefaria.org/api/texts"
 UA="JewishTextAPI/1.0 (+https://github.com/iamrichmack111)"
 LOG_DIR="logs"
@@ -136,10 +137,18 @@ done < <(sqlite3 "$DB" "SELECT name FROM sqlite_master WHERE type='table' AND na
 
 # reindex
 log "🔄 Reindex FTS…"
-if curl -fsS "$REINDEX_URL" >/dev/null; then
-  log "✅ FTS index rebuilt"
+if [[ -n "$REINDEX_KEY" ]]; then
+  if curl -fsS -X POST \
+    -H "Authorization: Bearer $REINDEX_KEY" \
+    "$REINDEX_URL" >/dev/null; then
+    log "✅ FTS reindex request accepted"
+  else
+    log "⚠️ FTS endpoint failed; rebuilding locally"
+    JEW_DB="$DB" ./fts_rebuild.sh
+  fi
 else
-  log "⚠️  FTS rebuild endpoint failed; you can run ./fts_rebuild.sh"
+  log "ℹ️ JEW_REINDEX_KEY is unset; rebuilding locally"
+  JEW_DB="$DB" ./fts_rebuild.sh
 fi
 
 log "🎉 Done @ $(timestamp)"

@@ -31,9 +31,13 @@ COPY --from=builder /app/jew /usr/local/bin/jew
 COPY teachings.db .
 COPY craft_outline.sh .
 COPY update_texts.sh .
+COPY fts_rebuild.sh .
 
 # Make scripts executable
 RUN chmod +x *.sh /usr/local/bin/jew
 
 EXPOSE 8001
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:8001/health >/dev/null || exit 1
 CMD ["/usr/local/bin/jew"]

@@ -6,3 +6,4 @@ courses/*.txt
 logs/
 *.json
 courses/*.txt
+.env
