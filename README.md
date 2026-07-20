@@ -1,192 +1,307 @@
-
----
-
-## 🕍 Jewish Text API
+# Jewish Text API
 
 [![CI](https://github.com/iamrichmack111/jewish-text-api/actions/workflows/ci.yml/badge.svg)](https://github.com/iamrichmack111/jewish-text-api/actions/workflows/ci.yml)
+[![Go](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go)](https://go.dev/)
+[![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite)](https://www.sqlite.org/fts5.html)
+[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker)](https://www.docker.com/)
+
+A self-hosted Go API for searching and studying Jewish texts with SQLite FTS5. The project includes a Sefaria importer, automatic FTS recovery, authenticated live reindexing, Docker support, and an Ubuntu installer.
 
 **Author:** Jeremy Franklin ([@iamrichmack111](https://github.com/iamrichmack111))
-**Database:** `teachings.db`
-**Language:** Go + Bash + SQLite + jq
-**Port:** `8000`
+**Default database:** `teachings.db`
+**Default port:** `8001`
 
----
+## Features
 
-### 📖 Overview
+- Fast full-text search across the unified `all_texts_fts` index.
+- Search results include the source table, document ID, and text.
+- Automatic FTS rebuild when the index is missing or empty.
+- Protected `POST /reindex` endpoint with a bearer key.
+- Single-flight reindex protection to prevent overlapping rebuilds.
+- Sefaria text importer with English-first and Hebrew fallback handling.
+- Docker, Docker Compose, health checks, and GitHub Actions CI.
+- User-level Ubuntu/Debian installer with a `jewapi` management command.
 
-This project is a **self-hosted API** for exploring, searching, and studying Jewish texts — automatically populated from [Sefaria.org](https://www.sefaria.org) and enhanced with **Full Text Search (FTS5)** for fast lookups.
+## Quick install on Ubuntu
 
-It’s designed to power lesson plans, spiritual study tools, or RAG-based educational systems such as *Jewish Courses* and *NotebookLM imports*.
-
----
-
-### 🧩 Core Components
-
-| File                | Description                                                                                                                                    |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `jew.go`            | Go API server exposing `/search/:term` and `/reindex` endpoints.                                                                               |
-| `teachings.db`      | SQLite database containing all texts and FTS indexes.                                                                                          |
-| `fts_rebuild.sh`    | Rebuilds a unified FTS5 index from all populated tables.                                                                                       |
-| `insert_sayings.sh` | Imports local JSON texts (e.g., Avot, Zohar, Proverbs).                                                                                        |
-| `update_texts.sh`   | Fetches English (or Hebrew fallback) texts directly from Sefaria API, inserts into `teachings.db`, drops empty tables, and rebuilds the index. |
-
----
-
-### 🚀 Setup Instructions
+The installer uses Go 1.24+ when available and can fall back to Docker for the build. It installs missing Ubuntu build dependencies, preserves an existing installed database, generates a private reindex key, and creates a user systemd service.
 
 ```bash
-# Clone or copy your repo
-cd ~/JEWISH/jewapi
-
-# Initialize Go module
-go mod init jewapi
-go mod tidy
-
-# Build the API
-go build -tags "fts5" -o jew jew.go
-
-# Start the server
-./jew
+git clone https://github.com/iamrichmack111/jewish-text-api.git
+cd jewish-text-api
+bash install.sh
 ```
 
-By default, the API listens on:
-
-```
-http://localhost:8001
-```
-
----
-
-### 🔍 Search API Usage
-
-Use `curl` or your browser:
+Open a new terminal, or refresh the current shell:
 
 ```bash
-# Search for any keyword or phrase (partial matches allowed)
-curl "http://localhost:8001/search/charity"
-curl "http://localhost:8001/search/righteous%20man"
-curl "http://localhost:8001/search/light%20darkness"
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Example output:
+Test the installation:
+
+```bash
+jewapi health
+jewapi search charity
+jewapi status
+```
+
+### Installed locations
+
+| Item | Location |
+|---|---|
+| Application | `~/.local/share/jewish-text-api/` |
+| Database | `~/.local/share/jewish-text-api/teachings.db` |
+| Configuration | `~/.config/jewish-text-api/env` |
+| User service | `~/.config/systemd/user/jewish-text-api.service` |
+| Command | `~/.local/bin/jewapi` |
+
+## `jewapi` commands
+
+```text
+jewapi status
+jewapi start
+jewapi stop
+jewapi restart
+jewapi logs
+jewapi health
+jewapi search <words...>
+jewapi reindex
+jewapi update-texts
+jewapi serve
+```
+
+`jewapi serve` runs the server in the foreground. Stop the user service first if it is already using port `8001`.
+
+## Docker Compose
+
+Create a private reindex key and start the service:
+
+```bash
+test -f .env || \
+  printf 'JEW_REINDEX_KEY=%s\n' "$(openssl rand -hex 32)" > .env
+
+chmod 600 .env
+docker compose up -d --build
+```
+
+Verify the container:
+
+```bash
+docker compose ps
+curl -s http://127.0.0.1:8001/health
+curl -s http://127.0.0.1:8001/search/charity | jq .
+```
+
+Follow logs or stop the stack:
+
+```bash
+docker compose logs -f
+docker compose down
+```
+
+## API reference
+
+### Health check
+
+```http
+GET /health
+```
+
+```bash
+curl -i http://127.0.0.1:8001/health
+```
+
+Successful response:
+
+```text
+HTTP/1.1 200 OK
+
+OK
+```
+
+### Search
+
+```http
+GET /search/{term}
+```
+
+Examples:
+
+```bash
+curl -s http://127.0.0.1:8001/search/charity | jq .
+curl -s http://127.0.0.1:8001/search/repentance | jq .
+curl -s http://127.0.0.1:8001/search/righteous%20man | jq .
+```
+
+Example response:
 
 ```json
-[
-  {
-    "table": "berakhot_6b",
-    "text": "Mar Zutra said: The primary reward for fasting is for the charity given to the poor on the fast day (Isaiah 58)."
-  },
-  {
-    "table": "sayings",
-    "text": "There are four types of charity givers..."
-  }
-]
+{
+  "query": "charity",
+  "results": [
+    {
+      "table": "sayings",
+      "id": 13,
+      "text": "There are four types of charity givers..."
+    },
+    {
+      "table": "berakhot_6b",
+      "id": 15,
+      "text": "The primary reward for fasting is for the charity given to the poor..."
+    }
+  ]
+}
 ```
 
----
+The server currently returns up to 50 matching rows.
 
-### 🔄 Updating Texts (Sefaria Importer)
+### Rebuild the FTS index
 
-To fetch new texts or refresh your database with the latest from Sefaria:
+```http
+POST /reindex
+Authorization: Bearer <JEW_REINDEX_KEY>
+```
+
+With a source checkout:
 
 ```bash
-chmod +x update_texts.sh
+set -a
+source .env
+set +a
+
+curl -s -X POST \
+  -H "Authorization: Bearer $JEW_REINDEX_KEY" \
+  http://127.0.0.1:8001/reindex | jq .
+```
+
+Successful response:
+
+```json
+{
+  "message": "FTS index rebuild is running in the background",
+  "status": "reindex started"
+}
+```
+
+A second request while rebuilding returns `409 Conflict`. Requests without a valid key return `403 Forbidden`.
+
+## Updating texts
+
+Run the configured Sefaria importer from an installed copy:
+
+```bash
+jewapi update-texts
+```
+
+Or from the repository:
+
+```bash
+set -a
+source .env
+set +a
+
 ./update_texts.sh
 ```
 
-This script will:
+The importer:
 
-1. Fetch ~40 core works (Avot, Zohar, Sefer Yetzirah, Tikkunei Zohar, Psalms, Genesis, etc.)
-2. Parse English text (fallback to Hebrew if no English)
-3. Strip HTML
-4. Insert clean lines into SQLite
-5. Drop empty tables
-6. Call `/reindex` to rebuild the FTS index
+1. Downloads configured text references from the Sefaria API.
+2. Selects English text and falls back to Hebrew when necessary.
+3. Removes HTML from imported content.
+4. Inserts normalized text into SQLite tables.
+5. Removes empty imported tables.
+6. Requests an authenticated reindex or rebuilds FTS locally.
 
-✅ When complete, you’ll see:
+## Configuration
 
-```
-✅ FTS index rebuilt successfully.
-🎉 Import complete at 2025-10-06 13:45:31
-```
+| Variable | Default | Purpose |
+|---|---|---|
+| `JEW_DB` | `teachings.db` | SQLite database path |
+| `JEW_PORT` | `8001` | HTTP listen port |
+| `JEW_REINDEX_KEY` | unset | Enables and protects `POST /reindex` |
+| `REINDEX_URL` | `http://localhost:8001/reindex` | Endpoint used by `update_texts.sh` |
 
----
+Keep `.env` and `~/.config/jewish-text-api/env` private. Do not commit either file.
 
-### 🧹 Maintenance Commands
+## Native development
 
-**List non-empty tables:**
+Requirements:
 
-```bash
-sqlite3 teachings.db "SELECT name, COUNT(*) FROM sqlite_master JOIN pragma_table_info(name) WHERE type='table';"
-```
+- Go 1.24 or newer
+- GCC/build tools
+- SQLite 3 with FTS5
+- `curl`, `jq`, and Bash
 
-**Drop empty tables manually:**
-
-```bash
-sqlite3 teachings.db "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';" \
-| while read -r t; do \
-  c=$(sqlite3 teachings.db "SELECT COUNT(*) FROM \"$t\";"); \
-  [ "$c" -eq 0 ] && sqlite3 teachings.db "DROP TABLE \"$t\";" && echo "Dropped $t"; \
-done
-```
-
-**Rebuild the search index manually:**
+Ubuntu dependencies:
 
 ```bash
-./fts_rebuild.sh
+sudo apt update
+sudo apt install -y build-essential ca-certificates curl jq openssl sqlite3
 ```
 
----
-
-### 🧠 How It Works
-
-1. **`update_texts.sh`** pulls from the Sefaria REST API:
-
-   * `https://www.sefaria.org/api/texts/<book.ref>?lang=english`
-2. It uses `jq` to extract `.text`, `.en`, or `.versions[0].text`.
-3. Each reference is written to a new table:
-   e.g. `sefaria_zohar_49b` or `sefaria_psalms_23`.
-4. After all insertions, a global FTS5 index (`all_texts_fts`) is rebuilt.
-5. **`jew.go`** searches across this index and returns contextual snippets.
-
----
-
-### 🧭 Example Workflow
+Build and run:
 
 ```bash
-# 1. Update database with new sources
-./update_texts.sh
+gofmt -w jew.go
+go mod download
+go vet ./...
+go test -race ./...
+CGO_ENABLED=1 go build -tags "fts5" -o jew .
 
-# 2. Start API
+export JEW_DB="$PWD/teachings.db"
+export JEW_PORT=8001
+export JEW_REINDEX_KEY="$(openssl rand -hex 32)"
+
 ./jew
-
-# 3. Search the database
-curl "http://localhost:8001/search/repentance"
-curl "http://localhost:8001/search/creation"
-
-# 4. Use results in NotebookLM or lesson generation
-sqlite3 teachings.db "SELECT text FROM all_texts_fts WHERE text MATCH 'repentance';"
 ```
 
----
+In another terminal:
 
-### 🪶 Future Enhancements
+```bash
+curl -s http://127.0.0.1:8001/health
+curl -s http://127.0.0.1:8001/search/charity | jq .
+```
 
-* Parallel fetching with `xargs -P5`
-* Automatic Hebrew/English dual storage
-* JSON REST output pagination
-* Thematic tagging for course generation (e.g., *Angels*, *Charity*, *Love*)
-* Integration with NotebookLM or RAG-based course builders
+## Project layout
 
----
+| Path | Purpose |
+|---|---|
+| `jew.go` | Go HTTP API server |
+| `teachings.db` | SQLite text database and FTS index |
+| `fts_rebuild.sh` | Rebuilds the unified FTS5 index |
+| `update_texts.sh` | Imports configured Sefaria texts |
+| `craft_outline.sh` | Course/outline utility |
+| `Dockerfile` | Multi-stage production image |
+| `docker-compose.yml` | Local container deployment |
+| `install.sh` | Ubuntu/Debian user installer |
+| `.github/workflows/ci.yml` | Formatting, vet, test, build, and image checks |
 
-### ✍️ Author
+## CI checks
+
+GitHub Actions verifies:
+
+```bash
+test -z "$(gofmt -l .)"
+go vet ./...
+go test -race ./...
+go build -o jew .
+docker build -t jewish-text-api:ci .
+```
+
+## Security notes
+
+- Keep `JEW_REINDEX_KEY` secret.
+- Expose `/reindex` only through a trusted network or authenticated reverse proxy.
+- Do not publish the SQLite database if it contains private additions.
+- Run the API as an unprivileged user.
+- Place TLS termination in front of the API before exposing it publicly.
+
+## Data and attribution
+
+Imported text availability, licensing, and attribution requirements depend on Sefaria and the underlying source editions. Review the applicable source information before redistributing imported data.
+
+## Author
 
 **Jeremy Franklin**
 GitHub: [@iamrichmack111](https://github.com/iamrichmack111)
-Project: **Jewish Text API – “Jew”**
-Created: *October 2025*
-
----
-
-
